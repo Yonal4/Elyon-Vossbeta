@@ -14,8 +14,9 @@ import type { Services } from '../interfaces';
 import {
   seedCollections, seedCustomers, seedDiscounts, seedOrders, seedProducts, seedSettings,
 } from '@/mockdata/seed';
+import { DEFAULT_SITE_CONTENT } from '@/content/defaultCms';
 import type {
-  AnalyticsSummary, AuthSession, Cart, CartItem, Collection, Customer, Discount, ID, InventoryItem, Money, Order, Paginated, Product, ProductQuery, ShippingMethod,
+  AnalyticsSummary, AuthSession, Cart, CartItem, Collection, Customer, Discount, ID, InventoryItem, MediaAsset, Money, Order, Paginated, Product, ProductQuery, ShippingMethod, SiteContent,
 } from '@/types/models';
 
 const wait = (ms = 220) => new Promise((r) => setTimeout(r, ms));
@@ -388,5 +389,75 @@ export const mockServices: Services = {
   contact: {
     async send() { await wait(500); },
     async subscribe() { await wait(300); },
+  },
+
+  cms: {
+    async getPublished() {
+      await wait(60);
+      return clone(read<SiteContent>('ev.mock.cms.published') ?? DEFAULT_SITE_CONTENT);
+    },
+    async getDraft() {
+      await wait(60);
+      requireAdmin();
+      const draft = read<SiteContent>('ev.mock.cms.draft');
+      if (draft) return clone(draft);
+      const pub = read<SiteContent>('ev.mock.cms.published') ?? DEFAULT_SITE_CONTENT;
+      return clone({ ...pub, id: 'draft' });
+    },
+    async saveDraft(content) {
+      await wait(120);
+      requireAdmin();
+      const next: SiteContent = {
+        ...clone(content),
+        id: 'draft',
+        version: (content.version || 0) + 1,
+        updatedAt: new Date().toISOString(),
+      };
+      write('ev.mock.cms.draft', next);
+      return clone(next);
+    },
+    async publish(content) {
+      await wait(150);
+      requireAdmin();
+      const src = content ?? read<SiteContent>('ev.mock.cms.draft') ?? DEFAULT_SITE_CONTENT;
+      const now = new Date().toISOString();
+      const ver = (src.version || 0) + 1;
+      const draftDoc: SiteContent = { ...clone(src), id: 'draft', version: ver, updatedAt: now, publishedAt: now };
+      const pubDoc: SiteContent = { ...clone(src), id: 'published', version: ver, updatedAt: now, publishedAt: now };
+      write('ev.mock.cms.draft', draftDoc);
+      write('ev.mock.cms.published', pubDoc);
+      return clone(pubDoc);
+    },
+  },
+
+  media: {
+    async list() {
+      await wait(60);
+      requireAdmin();
+      return clone(read<MediaAsset[]>('ev.mock.media') ?? []);
+    },
+    async upload(file, opts) {
+      await wait(120);
+      requireAdmin();
+      const asset: MediaAsset = {
+        id: uid('med'),
+        url: URL.createObjectURL(file),
+        name: file.name,
+        contentType: file.type,
+        sizeBytes: file.size,
+        variant: opts?.variant ?? 'general',
+        storageProvider: 'server_media',
+        createdAt: new Date().toISOString(),
+      };
+      const cur = read<MediaAsset[]>('ev.mock.media') ?? [];
+      write('ev.mock.media', [asset, ...cur]);
+      return clone(asset);
+    },
+    async remove(asset) {
+      await wait(80);
+      requireAdmin();
+      const cur = read<MediaAsset[]>('ev.mock.media') ?? [];
+      write('ev.mock.media', cur.filter((x) => x.id !== asset.id));
+    },
   },
 };

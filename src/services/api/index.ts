@@ -4,7 +4,7 @@
  */
 import { http, tokenStore } from './http';
 import type { Services } from '../interfaces';
-import type { AuthSession, Product, Collection, Cart } from '@/types/models';
+import type { AuthSession, Product, Collection, Cart, MediaAsset, SiteContent } from '@/types/models';
 
 export const apiServices: Services = {
   auth: {
@@ -99,5 +99,16 @@ export const apiServices: Services = {
   contact: {
     send: (m) => http.post<void>('/contact', m),
     subscribe: (email) => http.post<void>('/newsletter', { email }),
+  },
+  cms: {
+    getPublished: () => http.get<SiteContent>('/cms/published'),
+    getDraft: () => http.get<SiteContent>('/admin/cms/draft'),
+    saveDraft: (content) => http.put<SiteContent>('/admin/cms/draft', content),
+    publish: (content) => http.post<SiteContent>('/admin/cms/publish', content),
+  },
+  media: {
+    list: () => http.get<MediaAsset[]>('/admin/media'),
+    upload: async () => { throw new Error('Direct binary upload not implemented on REST adapter.'); },
+    remove: (asset) => http.delete<void>(`/admin/media/${encodeURIComponent(asset.id)}`),
   },
 };

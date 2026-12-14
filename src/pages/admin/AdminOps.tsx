@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { services } from '@/services';
+import { services, isMockMode } from '@/services';
 import { useAsync } from '@/hooks/useAsync';
 import { useToast } from '@/context/ToastContext';
 import { ErrorState, Field, Spinner, StatusPill, TextArea, TextInput } from '@/components/ui/Common';
@@ -61,32 +61,108 @@ export function AdminCustomers() {
 /* ---------------- Collections ---------------- */
 function CollectionModal({ item, onClose, onSaved }: { item: Collection | null; onClose: () => void; onSaved: () => void }) {
   const toast = useToast();
-  const [f, setF] = useState({ name: item?.name ?? '', slug: item?.slug ?? '', season: item?.season ?? '', description: item?.description ?? '', image: item && !item.heroImage.url.startsWith('data:') ? item.heroImage.url : '', status: item?.status ?? 'draft', featured: item?.featured ?? false });
+  const [f, setF] = useState({
+    name: item?.name ?? '',
+    slug: item?.slug ?? '',
+    season: item?.season ?? '',
+    description: item?.description ?? '',
+    image: item && !item.heroImage.url.startsWith('data:') ? item.heroImage.url : '',
+    mobileImage: item?.mobileHeroImage && !item.mobileHeroImage.url.startsWith('data:') ? item.mobileHeroImage.url : '',
+    status: item?.status ?? 'draft',
+    featured: item?.featured ?? false,
+  });
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState<'desktop' | 'mobile' | null>(null);
+  const [sessionUploads, setSessionUploads] = useState<import('@/types/models').MediaAsset[]>([]);
+
+  const cleanupAbandoned = (keepUrls: Set<string>) => {
+    for (const asset of sessionUploads) {
+      if (keepUrls.has(asset.url)) continue;
+      void services.media.remove(asset).catch(() => {});
+    }
+  };
+
+  const handleClose = () => {
+    cleanupAbandoned(new Set());
+    onClose();
+  };
+
+  const uploadImage = async (target: 'desktop' | 'mobile', e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.target;
+    const file = input.files?.[0];
+    if (!file) return;
+    setUploading(target);
+    try {
+      const activeUrl = target === 'desktop' ? f.image : f.mobileImage;
+      const prevSessionAsset = sessionUploads.find((a) => a.url === activeUrl);
+      const asset = await services.media.upload(file, {
+        folder: 'collections',
+        variant: target,
+        replaceKey: prevSessionAsset?.storageKey || prevSessionAsset?.storagePath,
+      });
+      setSessionUploads((prev) => [...prev.filter((x) => x.id !== prevSessionAsset?.id), asset]);
+      if (prevSessionAsset) {
+        void services.media.remove(prevSessionAsset).catch(() => {});
+      }
+      setF((x) => (target === 'desktop' ? { ...x, image: asset.url } : { ...x, mobileImage: asset.url }));
+      toast.success(target === 'desktop' ? 'Desktop banner uploaded' : 'Mobile banner uploaded');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unable to upload image');
+    } finally {
+      input.value = '';
+      setUploading(null);
+    }
+  };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!f.name.trim()) { toast.error('Name is required'); return; }
     setBusy(true);
     try {
       const slug = f.slug || f.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-      if (item) await services.products.updateCollection(item.id, { name: f.name, slug, season: f.season, description: f.description, status: f.status, featured: f.featured, ...(f.image ? { heroImage: { url: f.image, alt: f.name } } : {}) });
-      else await services.products.createCollection({ name: f.name, slug, season: f.season, description: f.description, status: f.status, featured: f.featured, heroImage: { url: f.image, alt: f.name } });
+      const mobileHeroImage = f.mobileImage.trim() ? { url: f.mobileImage.trim(), alt: f.name } : undefined;
+      if (item) {
+        await services.products.updateCollection(item.id, {
+          name: f.name,
+          slug,
+          season: f.season,
+          description: f.description,
+          status: f.status,
+          featured: f.featured,
+          ...(f.image ? { heroImage: { url: f.image, alt: f.name } } : {}),
+          mobileHeroImage,
+        });
+      } else {
+        await services.products.createCollection({
+          name: f.name,
+          slug,
+          season: f.season,
+          description: f.description,
+          status: f.status,
+          featured: f.featured,
+          heroImage: { url: f.image, alt: f.name },
+          mobileHeroImage,
+        });
+      }
+      cleanupAbandoned(new Set([f.image, f.mobileImage].filter(Boolean)));
       toast.success('Collection saved'); onSaved(); onClose();
     } catch (err) { toast.error(err instanceof Error ? err.message : 'Unable to save'); } finally { setBusy(false); }
   };
   return (
-    <Modal title={item ? 'Edit collection' : 'New collection'} onClose={onClose}>
+    <Modal title={item ? 'Edit collection' : 'New collection'} onClose={handleClose}>
       <form onSubmit={submit} className="stack gap-16">
         <div className="form-grid">
           <TextInput label="Name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
           <TextInput label="Slug" value={f.slug} onChange={(e) => setF({ ...f, slug: e.target.value })} placeholder="auto-generated" />
           <TextInput label="Season" value={f.season} onChange={(e) => setF({ ...f, season: e.target.value })} />
           <Field label="Status"><select className="input" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value as Collection['status'] })}><option value="draft">Draft</option><option value="published">Published</option></select></Field>
-          <div className="full"><TextInput label="Hero image URL" value={f.image} onChange={(e) => setF({ ...f, image: e.target.value })} placeholder="https://…" /></div>
+          <div className="full"><TextInput label="Desktop banner URL" value={f.image} onChange={(e) => setF({ ...f, image: e.target.value })} placeholder="https://…" /></div>
+          {!isMockMode && <div className="full"><Field label={uploading === 'desktop' ? 'Uploading desktop banner…' : 'Upload desktop banner'}><input className="input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={(e) => uploadImage('desktop', e)} disabled={uploading !== null} /></Field></div>}
+          <div className="full"><TextInput label="Mobile banner URL (optional)" value={f.mobileImage} onChange={(e) => setF({ ...f, mobileImage: e.target.value })} placeholder="https://…" /></div>
+          {!isMockMode && <div className="full"><Field label={uploading === 'mobile' ? 'Uploading mobile banner…' : 'Upload mobile banner'}><input className="input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={(e) => uploadImage('mobile', e)} disabled={uploading !== null} /></Field></div>}
           <div className="full"><TextArea label="Description" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} style={{ minHeight: 100 }} /></div>
           <label className="check full"><input type="checkbox" checked={f.featured} onChange={(e) => setF({ ...f, featured: e.target.checked })} />Feature on homepage</label>
         </div>
-        <div className="row gap-16"><button className="btn" disabled={busy}>{busy ? <Spinner /> : 'Save'}</button><button type="button" className="btn btn--ghost" onClick={onClose}>Cancel</button></div>
+        <div className="row gap-16"><button className="btn" disabled={busy || uploading !== null}>{busy ? <Spinner /> : 'Save'}</button><button type="button" className="btn btn--ghost" onClick={handleClose}>Cancel</button></div>
       </form>
     </Modal>
   );

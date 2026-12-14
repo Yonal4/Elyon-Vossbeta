@@ -59,6 +59,7 @@ export interface Collection {
   season: string;
   description: string;
   heroImage: ProductImage;
+  mobileHeroImage?: ProductImage;
   productCount: number;
   status: 'draft' | 'published';
   featured: boolean;
@@ -284,3 +285,126 @@ export interface ApiErrorBody {
   message: string;
   fields?: Record<string, string>;
 }
+
+/* ---------- Website CMS & Media Library ---------- */
+export interface ResponsiveImage {
+  desktopUrl: string;
+  mobileUrl?: string;
+  alt: string;
+}
+
+export interface CmsCta {
+  label: string;
+  link: string;
+}
+
+export interface CmsHeroSection {
+  id: ID;
+  enabled: boolean;
+  eyebrow: string;
+  titleLine1: string;
+  titleLine2: string;
+  subtitle: string;
+  primaryCta: CmsCta;
+  secondaryCta?: CmsCta;
+  image: ResponsiveImage;
+}
+
+export type CmsHomeSectionType =
+  | 'marquee'
+  | 'products_grid'
+  | 'editorial_split'
+  | 'collections_showcase'
+  | 'maison_banner'
+  | 'promo_banner';
+
+export interface CmsHomeSection {
+  id: ID;
+  type: CmsHomeSectionType;
+  enabled: boolean;
+  eyebrow: string;
+  title: string;
+  titleItalic?: string;
+  description: string;
+  cta?: CmsCta;
+  theme: 'light' | 'dark';
+  image?: ResponsiveImage;
+  marqueeItems?: string[];
+  productSource?: 'curated' | 'newest' | 'limited' | 'all';
+  featuredProductIds?: ID[];
+  maxItems?: number;
+  featuredCollectionIds?: ID[];
+  collectionId?: ID;
+}
+
+export interface CmsAnnouncement {
+  enabled: boolean;
+  text: string;
+  link?: string;
+}
+
+export interface CmsAboutPage {
+  heroEyebrow: string;
+  heroTitleLine1: string;
+  heroTitleLine2: string;
+  heroImage: ResponsiveImage;
+  leadStatement: string;
+  craftEyebrow: string;
+  craftHeading: string;
+  craftBody: string;
+  craftImage: ResponsiveImage;
+  editionEyebrow: string;
+  editionHeading: string;
+  editionBody: string;
+  editionCta: CmsCta;
+  editionImage: ResponsiveImage;
+  closingHeading: string;
+  closingHeadingItalic: string;
+  closingCta: CmsCta;
+}
+
+export interface CmsFooterLink {
+  label: string;
+  to: string;
+}
+
+export interface CmsFooterColumn {
+  heading: string;
+  links: CmsFooterLink[];
+}
+
+export interface CmsFooter {
+  newsletterHeading: string;
+  columns: CmsFooterColumn[];
+  brandWordmark: string;
+  copyrightText: string;
+  locationsText: string;
+}
+
+export interface SiteContent {
+  id: 'draft' | 'published';
+  version: number;
+  updatedAt: string;
+  publishedAt?: string;
+  announcement: CmsAnnouncement;
+  heroes: CmsHeroSection[];
+  homeSections: CmsHomeSection[];
+  about: CmsAboutPage;
+  footer: CmsFooter;
+}
+
+export interface MediaAsset {
+  id: ID;
+  url: string;
+  name: string;
+  contentType: string;
+  sizeBytes: number;
+  width?: number;
+  height?: number;
+  variant: 'desktop' | 'mobile' | 'general';
+  storageProvider: 'cloudflare_r2' | 'firebase_storage' | 'server_media';
+  storagePath?: string;
+  storageKey?: string;
+  createdAt: string;
+}
+

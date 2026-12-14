@@ -2,12 +2,13 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useCart } from '@/context/CartContext';
 import { useAuth } from '@/context/AuthContext';
+import { useCms } from '@/context/CmsContext';
 import { useToast } from '@/context/ToastContext';
 import { services } from '@/services';
 import { useReveal } from '@/hooks/useReveal';
 import { BagIcon, CloseIcon, SearchIcon, UserIcon, ArrowIcon } from '@/components/ui/Icons';
 import { formatMoney, isEmail } from '@/utils/format';
-import type { Product } from '@/types/models';
+import type { CmsFooter, Product } from '@/types/models';
 import '@/styles/base.css';
 
 const NAV = [
@@ -28,6 +29,7 @@ export default function StoreLayout() {
   const last = useRef(0);
   const { count, setOpen } = useCart();
   const { user } = useAuth();
+  const { cms } = useCms();
   useReveal();
 
   useEffect(() => { window.scrollTo(0, 0); setMenu(false); setSearch(false); setOpen(false); }, [pathname, setOpen]);
@@ -50,14 +52,24 @@ export default function StoreLayout() {
     return () => window.removeEventListener('keydown', onKey);
   }, [menu, search, setOpen]);
 
-  const over = OVER_HERO(pathname) && !scrolled && !menu;
-  const hero = OVER_HERO(pathname);
+  const hasHomeHero = cms.heroes.some((h) => h.enabled);
+  const hero = pathname === '/' ? hasHomeHero : OVER_HERO(pathname);
+  const over = hero && !scrolled && !menu;
+  const showAnnouncement = cms.announcement.enabled && cms.announcement.text.trim().length > 0;
 
   return (
     <>
       <a href="#main" className="sr-only" style={{ position: 'absolute', left: -9999 }}>Skip to content</a>
-      <div className="announce">Complimentary express shipping on orders over $500 · Limited editions, numbered</div>
-      <header className={`header ${scrolled || !hero ? 'header--solid' : ''} ${over ? 'header--over' : ''} ${hidden && !menu ? 'header--hidden' : ''}`} style={{ top: scrolled ? 0 : 'var(--announce-h)' }}>
+      {showAnnouncement && (
+        <div className="announce">
+          {cms.announcement.link ? (
+            <Link to={cms.announcement.link}>{cms.announcement.text}</Link>
+          ) : (
+            cms.announcement.text
+          )}
+        </div>
+      )}
+      <header className={`header ${scrolled || !hero ? 'header--solid' : ''} ${over ? 'header--over' : ''} ${hidden && !menu ? 'header--hidden' : ''}`} style={{ top: scrolled || !showAnnouncement ? 0 : 'var(--announce-h)' }}>
         <div className="header__inner">
           <nav className="header__nav" aria-label="Primary">
             {NAV.map((n) => (<NavLink key={n.to} to={n.to} className={({ isActive }) => (isActive ? 'active' : '')}>{n.label}</NavLink>))}
@@ -79,7 +91,7 @@ export default function StoreLayout() {
       <main id="main" key={pathname}>
         <Outlet />
       </main>
-      <Footer />
+      <Footer footer={cms.footer} />
     </>
   );
 }
@@ -195,7 +207,7 @@ function CartDrawer() {
   );
 }
 
-function Footer() {
+function Footer({ footer }: { footer: CmsFooter }) {
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
   const toast = useToast();
@@ -211,18 +223,31 @@ function Footer() {
     <footer className="footer">
       <div className="footer__grid">
         <div>
-          <p className="h2" style={{ maxWidth: 480 }}>Be first to the next limited release.</p>
+          <p className="h2" style={{ maxWidth: 480 }}>{footer.newsletterHeading}</p>
           <form className="footer__news" onSubmit={sub}>
             <input type="email" placeholder="Email address" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Email address" />
             <button type="submit" disabled={busy} className="row gap-8">Subscribe <ArrowIcon /></button>
           </form>
         </div>
-        <div><h4>Shop</h4><ul><li><Link to="/shop">All pieces</Link></li><li><Link to="/shop?limited=1">Limited editions</Link></li><li><Link to="/collections">Collections</Link></li><li><Link to="/search">Search</Link></li></ul></div>
-        <div><h4>Client care</h4><ul><li><Link to="/contact">Contact</Link></li><li><Link to="/shipping">Shipping</Link></li><li><Link to="/returns">Returns</Link></li><li><Link to="/account">Account</Link></li><li><Link to="/account/orders">Order history</Link></li></ul></div>
-        <div><h4>Maison</h4><ul><li><Link to="/about">About</Link></li><li><Link to="/privacy">Privacy policy</Link></li><li><Link to="/terms">Terms &amp; conditions</Link></li><li><Link to="/admin">Studio admin</Link></li></ul></div>
+        {footer.columns.map((col, idx) => (
+          <div key={`${col.heading}-${idx}`}>
+            <h4>{col.heading}</h4>
+            <ul>
+              {col.links.map((l, li) => (
+                <li key={`${l.to}-${li}`}>
+                  {/^https?:\/\//i.test(l.to) ? (
+                    <a href={l.to} target="_blank" rel="noreferrer">{l.label}</a>
+                  ) : (
+                    <Link to={l.to}>{l.label}</Link>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </div>
-      <div className="footer__big" aria-hidden="true">ELYON VOSS</div>
-      <div className="footer__legal"><span>© 2026 ELYON VOSS. All rights reserved.</span><span>Paris · London · Tokyo</span></div>
+      <div className="footer__big" aria-hidden="true">{footer.brandWordmark}</div>
+      <div className="footer__legal"><span>{footer.copyrightText}</span><span>{footer.locationsText}</span></div>
     </footer>
   );
 }

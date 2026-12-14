@@ -9,6 +9,7 @@ import type {
   ID,
   InventoryItem,
   LoginRequest,
+  MediaAsset,
   Order,
   OrderStatus,
   Paginated,
@@ -17,6 +18,7 @@ import type {
   ProductQuery,
   RegisterRequest,
   ShippingMethod,
+  SiteContent,
   StoreSettings,
   Address,
 } from '@/types/models';
@@ -109,6 +111,30 @@ export interface ContactService {
   subscribe(email: string): Promise<void>;
 }
 
+export interface CmsService {
+  getPublished(): Promise<SiteContent>;
+  getDraft(): Promise<SiteContent>;
+  saveDraft(content: SiteContent): Promise<SiteContent>;
+  publish(content?: SiteContent): Promise<SiteContent>;
+}
+
+export interface MediaCleanupResult {
+  dryRun: boolean;
+  scanned: number;
+  referencedCount: number;
+  orphaned: string[];
+  deleted: string[];
+  skippedTooNew: string[];
+}
+
+export interface MediaService {
+  list(): Promise<MediaAsset[]>;
+  upload(file: File, opts?: { folder?: string; variant?: MediaAsset['variant']; replaceKey?: string }): Promise<MediaAsset>;
+  replace?(oldAsset: MediaAsset, file: File, opts?: { folder?: string; variant?: MediaAsset['variant'] }): Promise<MediaAsset>;
+  remove(asset: MediaAsset): Promise<void>;
+  cleanupAbandoned?(opts?: { dryRun?: boolean; minAgeMinutes?: number }): Promise<MediaCleanupResult>;
+}
+
 export interface Services {
   auth: AuthService;
   products: ProductService;
@@ -121,4 +147,6 @@ export interface Services {
   analytics: AnalyticsService;
   settings: SettingsService;
   contact: ContactService;
+  cms: CmsService;
+  media: MediaService;
 }

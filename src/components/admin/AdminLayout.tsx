@@ -6,7 +6,7 @@ import '@/styles/base.css';
 import '@/styles/admin.css';
 
 const NAV = [
-  ['/admin', 'Overview'], ['/admin/products', 'Products'], ['/admin/orders', 'Orders'], ['/admin/inventory', 'Inventory'],
+  ['/admin', 'Overview'], ['/admin/cms', 'Website CMS'], ['/admin/products', 'Products'], ['/admin/orders', 'Orders'], ['/admin/inventory', 'Inventory'],
   ['/admin/customers', 'Customers'], ['/admin/collections', 'Collections'], ['/admin/discounts', 'Discounts'],
   ['/admin/analytics', 'Analytics'], ['/admin/settings', 'Settings'],
 ] as const;

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { services } from '@/services';
 import type { Cart } from '@/types/models';
+import { useAuth } from './AuthContext';
 import { useToast } from './ToastContext';
 
 interface CartCtx {
@@ -24,13 +25,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState<Cart | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const { user, ready } = useAuth();
   const toast = useToast();
 
   const refresh = useCallback(async () => {
     try { setCart(await services.cart.get()); } catch { /* cart unavailable */ }
   }, []);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { if (ready) void refresh(); }, [ready, user?.id, refresh]);
 
   const guard = useCallback(async <T,>(fn: () => Promise<T>): Promise<T | null> => {
     setBusy(true);

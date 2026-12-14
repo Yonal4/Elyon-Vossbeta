@@ -4,42 +4,80 @@ import { policies } from '@/content/policies';
 import { services } from '@/services';
 import { useToast } from '@/context/ToastContext';
 import { Field, Spinner, TextArea, TextInput } from '@/components/ui/Common';
-import { placeholderImage } from '@/content/editorialArt';
+import { pickResponsiveUrl, useCms, useIsMobile } from '@/context/CmsContext';
 import { isEmail } from '@/utils/format';
 
-const aboutHero = placeholderImage('about-hero', 'landscape', 4);
-const aboutA = placeholderImage('about-atelier', 'portrait', 1);
-const aboutB = placeholderImage('about-craft', 'portrait', 2);
-
 export function About() {
+  const { cms } = useCms();
+  const isMobile = useIsMobile();
+  const about = cms.about;
+  const heroBg = pickResponsiveUrl(about.heroImage, isMobile);
+  const craftImg = pickResponsiveUrl(about.craftImage, isMobile);
+  const editionImg = pickResponsiveUrl(about.editionImage, isMobile);
+
   return (
     <div className="page page--flush">
       <section className="hero" style={{ height: '88svh' }}>
-        <div className="hero__media" style={{ backgroundImage: `url("${aboutHero}")` }} />
+        <div className="hero__media" style={{ backgroundImage: heroBg ? `url("${heroBg}")` : undefined }} />
         <div className="hero__shade" />
-        <div className="hero__content"><h1 className="display hero__title"><span>The</span><span className="italic">Maison</span></h1></div>
+        <div className="hero__content">
+          <div>
+            {about.heroEyebrow && <p className="eyebrow" style={{ marginBottom: 20 }}>{about.heroEyebrow}</p>}
+            <h1 className="display hero__title">
+              <span>{about.heroTitleLine1}</span>
+              {about.heroTitleLine2 && <span className="italic">{about.heroTitleLine2}</span>}
+            </h1>
+          </div>
+        </div>
       </section>
       <section className="section container" style={{ maxWidth: 1100 }}>
-        <p className="lead reveal" style={{ fontSize: 'clamp(26px, 3.4vw, 46px)', lineHeight: 1.25 }}>ELYON VOSS was founded on a single conviction: that restraint is the highest form of luxury. We design fewer pieces, in finer materials, and make them in numbers small enough to remain personal.</p>
+        <p className="lead reveal" style={{ fontSize: 'clamp(26px, 3.4vw, 46px)', lineHeight: 1.25 }}>
+          {about.leadStatement}
+        </p>
       </section>
       <section className="container" style={{ paddingBottom: 120 }}>
         <div className="form-grid" style={{ gap: 'clamp(16px, 3vw, 48px)' }}>
-          <img className="reveal" src={aboutA} alt="Atelier" style={{ width: '100%', aspectRatio: '4/5', objectFit: 'cover' }} />
+          <img
+            className="reveal"
+            src={craftImg}
+            alt={about.craftImage.alt || 'Atelier'}
+            style={{ width: '100%', aspectRatio: '4/5', objectFit: 'cover' }}
+          />
           <div className="stack gap-24 reveal" style={{ justifyContent: 'center' }}>
-            <p className="eyebrow muted">Craft</p>
-            <h2 className="h2">Made slowly, by hand, in Europe.</h2>
-            <p className="muted">Each garment is cut and finished in family-run ateliers in Italy and Portugal. Our wool, cashmere and leather are sourced from mills and tanneries we have worked with for years.</p>
+            <p className="eyebrow muted">{about.craftEyebrow}</p>
+            <h2 className="h2">{about.craftHeading}</h2>
+            <p className="muted">{about.craftBody}</p>
           </div>
           <div className="stack gap-24 reveal" style={{ justifyContent: 'center' }}>
-            <p className="eyebrow muted">Edition</p>
-            <h2 className="h2">Numbered, limited, final.</h2>
-            <p className="muted">Our limited editions are produced once. When an edition is complete, it is closed — a promise to the people who wear it.</p>
-            <Link to="/shop?limited=1" className="link" style={{ alignSelf: 'flex-start' }}>Shop limited editions</Link>
+            <p className="eyebrow muted">{about.editionEyebrow}</p>
+            <h2 className="h2">{about.editionHeading}</h2>
+            <p className="muted">{about.editionBody}</p>
+            {about.editionCta?.label && (
+              <Link to={about.editionCta.link || '/shop?limited=1'} className="link" style={{ alignSelf: 'flex-start' }}>
+                {about.editionCta.label}
+              </Link>
+            )}
           </div>
-          <img className="reveal" src={aboutB} alt="Craft detail" style={{ width: '100%', aspectRatio: '4/5', objectFit: 'cover' }} />
+          <img
+            className="reveal"
+            src={editionImg}
+            alt={about.editionImage.alt || 'Craft detail'}
+            style={{ width: '100%', aspectRatio: '4/5', objectFit: 'cover' }}
+          />
         </div>
       </section>
-      <section className="section dark center"><div className="container stack gap-32" style={{ alignItems: 'center' }}><h2 className="h1 reveal">Wear it for <span className="italic">decades.</span></h2><Link to="/shop" className="btn btn--outline-light reveal">Shop the collection</Link></div></section>
+      <section className="section dark center">
+        <div className="container stack gap-32" style={{ alignItems: 'center' }}>
+          <h2 className="h1 reveal">
+            {about.closingHeading} {about.closingHeadingItalic && <span className="italic">{about.closingHeadingItalic}</span>}
+          </h2>
+          {about.closingCta?.label && (
+            <Link to={about.closingCta.link || '/shop'} className="btn btn--outline-light reveal">
+              {about.closingCta.label}
+            </Link>
+          )}
+        </div>
+      </section>
     </div>
   );
 }

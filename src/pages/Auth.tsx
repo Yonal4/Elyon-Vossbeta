@@ -12,7 +12,7 @@ const safeNext = (n: string | null) => (n && n.startsWith('/') && !n.startsWith(
 const authImage = placeholderImage('auth-editorial', 'portrait', 4);
 
 export function Login() {
-  const { login } = useAuth();
+  const { login, loginWithGoogle } = useAuth();
   const nav = useNavigate();
   const [sp] = useSearchParams();
   const toast = useToast();
@@ -36,6 +36,16 @@ export function Login() {
     finally { setBusy(false); }
   };
 
+  const googleSignIn = async () => {
+    setErrors({});
+    setBusy(true);
+    try {
+      const u = await loginWithGoogle();
+      nav(u.role === 'admin' && !sp.get('next') ? '/admin' : safeNext(sp.get('next')), { replace: true });
+    } catch (err) { setErrors({ form: err instanceof Error ? err.message : 'Unable to sign in.' }); }
+    finally { setBusy(false); }
+  };
+
   const reset = async () => {
     if (!isEmail(email)) { setErrors({ email: 'Enter your email first' }); return; }
     try { await services.auth.requestPasswordReset(email); toast.success('If an account exists, a reset link is on its way.'); }
@@ -52,6 +62,7 @@ export function Login() {
         <TextInput label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} />
         <button type="button" className="textbtn" style={{ alignSelf: 'flex-start' }} onClick={reset}>Forgot your password?</button>
         <button className="btn btn--block" disabled={busy}>{busy ? <Spinner /> : 'Sign in'}</button>
+        {!isMockMode && <button type="button" className="btn btn--ghost btn--block" disabled={busy} onClick={googleSignIn}>Continue with Google</button>}
         <p className="muted">New to ELYON VOSS? <Link to={`/register${sp.get('next') ? `?next=${encodeURIComponent(sp.get('next')!)}` : ''}`} className="textbtn">Create an account</Link></p>
         {isMockMode && <div className="notice notice--info" style={{ fontSize: 12 }}><strong>Development mock accounts</strong><br />Customer: amara.okafor@example.com / demo-password<br />Admin: admin@elyonvoss.example / admin-demo</div>}
       </form>
